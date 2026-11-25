@@ -1,17 +1,21 @@
 import { Component } from '@angular/core';
-import { RouterOutlet, RouterLink } from '@angular/router';
+import { RouterOutlet } from '@angular/router';
 import { HeaderComponent } from './components/header/header';
 import { FooterComponent } from './components/footer/footer';
+import { ToastContainerComponent } from './components/toast-container/toast-container.component';
+import { ConfirmDialogComponent } from './components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, 
+  imports: [
+    RouterOutlet, 
     HeaderComponent, 
-    FooterComponent],
+    FooterComponent,
+    ToastContainerComponent,
+    ConfirmDialogComponent
+  ],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
-export class AppComponent {
-  // Navigation layout shell
-}
+export class AppComponent {}

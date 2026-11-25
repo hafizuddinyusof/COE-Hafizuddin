@@ -3,7 +3,7 @@
   <!-- Header & Category Filter Buttons -->
   <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8 gap-4">
     <div>
-      <h1 class="text-3xl font-extrabold text-gray-900">Explore Products</h1>
+      <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">Explore Products</h1>
       <p class="text-gray-500 mt-1">Discover our latest collection fetched straight from Spring Boot.</p>
     </div>
 
@@ -13,24 +13,49 @@
         <button 
           (click)="selectCategory(cat)"
           [class]="selectedCategory() === cat 
-            ? 'bg-indigo-600 text-white shadow-md' 
+            ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' 
             : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'"
-          class="px-4 py-2 rounded-lg text-sm font-semibold transition-all">
+          class="px-4 py-2 rounded-xl text-sm font-semibold transition-all">
           {{ cat }}
         </button>
       }
     </div>
   </div>
 
+  <!-- Cosmetic Error Banner if catalog loading failed -->
+  @if (productService.errorMessage()) {
+    <div class="mb-8 p-5 bg-rose-50 border border-rose-200 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4 animate-fadeIn">
+      <div class="flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center flex-shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <div>
+          <h4 class="text-sm font-bold text-rose-900">Catalog Connection Exception</h4>
+          <p class="text-xs text-rose-700 mt-0.5">{{ productService.errorMessage() }}</p>
+        </div>
+      </div>
+      <button 
+        type="button" 
+        (click)="productService.loadProducts()" 
+        class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-colors shadow-xs flex-shrink-0">
+        Retry Connection
+      </button>
+    </div>
+  }
+
   <!-- Product Grid or Empty State -->
-  @if (filteredProducts().length === 0) {
-    <div class="text-center py-16 bg-gray-50 rounded-2xl border border-dashed border-gray-300">
-      <svg class="mx-auto h-12 w-12 text-gray-400 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-      </svg>
-      <h3 class="text-lg font-medium text-gray-900">No products found</h3>
-      <p class="text-gray-500 text-sm mt-1">
-        No results found
+  @if (filteredProducts().length === 0 && !productService.isLoading()) {
+    <div class="text-center py-16 bg-white rounded-2xl border border-dashed border-gray-200 p-8 shadow-xs">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-gray-50 flex items-center justify-center text-gray-400 mb-4">
+        <svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+      </div>
+      <h3 class="text-lg font-bold text-gray-900">No products found</h3>
+      <p class="text-gray-500 text-sm mt-1 max-w-sm mx-auto">
+        No results match
         @if (productService.searchTerm()) { for "<strong>{{ productService.searchTerm() }}</strong>" }
         @if (selectedCategory() !== 'All') { in category "<strong>{{ selectedCategory() }}</strong>" }.
       </p>
@@ -41,10 +66,10 @@
       @for (product of paginatedProducts(); track product.id) {
         <div 
           [routerLink]="['/products', product.id]" 
-          class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col justify-between group">
+          class="bg-white rounded-2xl shadow-xs border border-gray-200 overflow-hidden hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col justify-between group">
           
           <div>
-            <div class="overflow-hidden h-48 bg-gray-100 flex items-center justify-center">
+            <div class="overflow-hidden h-48 bg-gray-50 flex items-center justify-center border-b border-gray-100">
               <img 
                 [src]="productService.getProductImageUrl(product)" 
                 [alt]="product.name" 
@@ -53,14 +78,14 @@
             </div>
             
             <div class="p-4">
-              <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-md">
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-md">
                 {{ product.category }}
               </span>
-              <h2 class="text-lg font-bold text-gray-800 mt-2 line-clamp-1 group-hover:text-indigo-600 transition-colors">
+              <h2 class="text-base font-bold text-gray-800 mt-2 line-clamp-1 group-hover:text-indigo-600 transition-colors">
                 {{ product.name }}
               </h2>
               @if (product.rating) {
-                <div class="flex items-center mt-2 text-yellow-500 text-sm">
+                <div class="flex items-center mt-2 text-yellow-500 text-xs font-semibold">
                   ★ <span class="text-gray-600 ml-1 font-medium">{{ product.rating }}</span>
                 </div>
               }
@@ -68,8 +93,8 @@
           </div>
 
           <div class="p-4 pt-0 flex justify-between items-center mt-2">
-            <span class="text-xl font-extrabold text-gray-900">RM {{ product.price.toFixed(2) }}</span>
-            <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg text-sm font-semibold transition-colors shadow-sm">
+            <span class="text-lg font-extrabold text-gray-900">RM {{ product.price.toFixed(2) }}</span>
+            <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-colors shadow-xs">
               View Details
             </button>
           </div>
@@ -92,7 +117,7 @@
           <button 
             (click)="prevPage()"
             [disabled]="currentPage() === 1"
-            class="px-3.5 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+            class="px-3.5 py-2 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
             Previous
           </button>
 
@@ -101,9 +126,9 @@
             <button 
               (click)="goToPage($index + 1)"
               [class]="$index + 1 === currentPage()
-                ? 'bg-indigo-600 text-white font-bold'
+                ? 'bg-indigo-600 text-white font-bold shadow-xs'
                 : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'"
-              class="w-10 h-10 rounded-lg text-sm font-medium transition-colors">
+              class="w-9 h-9 rounded-xl text-sm font-medium transition-colors">
               {{ $index + 1 }}
             </button>
           }
@@ -112,12 +137,11 @@
           <button 
             (click)="nextPage()"
             [disabled]="currentPage() === totalPages()"
-            class="px-3.5 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+            class="px-3.5 py-2 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
             Next
           </button>
         </div>
       </div>
     }
   }
-
 </div>

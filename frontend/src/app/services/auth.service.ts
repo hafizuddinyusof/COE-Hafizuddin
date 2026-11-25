@@ -1,10 +1,17 @@
-// src/app/services/auth.service.ts
 import { Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { tap } from 'rxjs';
 
 export interface UserProfile {
+  username: string;
+  email: string;
+  contactNo: string;
+  role: string;
+}
+
+export interface AuthResponse {
+  token: string;
   username: string;
   email: string;
   contactNo: string;
@@ -18,7 +25,11 @@ export class AuthService {
   constructor(private http: HttpClient, private router: Router) {
     const savedUser = localStorage.getItem('user');
     if (savedUser) {
-      this.currentUser.set(JSON.parse(savedUser));
+      try {
+        this.currentUser.set(JSON.parse(savedUser));
+      } catch {
+        localStorage.removeItem('user');
+      }
     }
   }
 
@@ -39,7 +50,7 @@ export class AuthService {
   }
 
   signup(data: any) {
-    return this.http.post('/api/auth/signup', data, { responseType: 'text' });
+    return this.http.post<{ message: string }>('/api/auth/signup', data);
   }
 
   logout() {
@@ -52,12 +63,4 @@ export class AuthService {
   isAdmin(): boolean {
     return this.currentUser()?.role === 'ADMIN';
   }
-}
-
-interface AuthResponse {
-  token: string;
-  username: string;
-  email: string;
-  contactNo: string;
-  role: string;
 }

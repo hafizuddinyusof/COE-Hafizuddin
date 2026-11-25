@@ -1,5 +1,7 @@
 package com.example.demo;
 
+import com.example.demo.exception.BadRequestException;
+import com.example.demo.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -23,15 +25,15 @@ public class ProductController {
 
     @GetMapping("/{id}")
     public ResponseEntity<Product> getProductById(@PathVariable Long id) {
-        return productRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Product with ID " + id + " was not found in our catalog."));
+        return ResponseEntity.ok(product);
     }
 
     @GetMapping("/{id}/image")
     public ResponseEntity<byte[]> getProductImage(@PathVariable Long id) {
         Product product = productRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Product not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Product with ID " + id + " was not found."));
 
         if (product.getImage() == null) {
             return ResponseEntity.notFound().build();
@@ -51,12 +53,19 @@ public class ProductController {
             @RequestParam(value = "stock", defaultValue = "0") Integer stock,
             @RequestParam(value = "image", required = false) MultipartFile imageFile) throws IOException {
 
+        if (name == null || name.trim().isEmpty()) {
+            throw new BadRequestException("Product name cannot be empty.");
+        }
+        if (price < 0) {
+            throw new BadRequestException("Product price cannot be negative.");
+        }
+
         Product product = new Product();
-        product.setName(name);
-        product.setCategory(category);
+        product.setName(name.trim());
+        product.setCategory(category != null ? category.trim() : "General");
         product.setPrice(price);
         product.setRating(rating);
-        product.setStock(stock);
+        product.setStock(stock != null && stock >= 0 ? stock : 0);
 
         if (imageFile != null && !imageFile.isEmpty()) {
             product.setImage(imageFile.getBytes());
@@ -76,50 +85,62 @@ public class ProductController {
             @RequestParam(value = "stock", defaultValue = "0") Integer stock,
             @RequestParam(value = "image", required = false) MultipartFile imageFile) throws IOException {
 
-        return productRepository.findById(id).map(product -> {
-            product.setName(name);
-            product.setCategory(category);
-            product.setPrice(price);
-            product.setRating(rating);
-            product.setStock(stock);
+        if (name == null || name.trim().isEmpty()) {
+            throw new BadRequestException("Product name cannot be empty.");
+        }
 
-            if (imageFile != null && !imageFile.isEmpty()) {
-                try {
-                    product.setImage(imageFile.getBytes());
-                } catch (IOException e) {
-                    throw new RuntimeException("Failed to read image bytes", e);
-                }
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Cannot update: Product with ID " + id + " was not found."));
+
+        product.setName(name.trim());
+        product.setCategory(category != null ? category.trim() : "General");
+        product.setPrice(price);
+        product.setRating(rating);
+        product.setStock(stock != null && stock >= 0 ? stock : 0);
+
+        if (imageFile != null && !imageFile.isEmpty()) {
+            try {
+                product.setImage(imageFile.getBytes());
+            } catch (IOException e) {
+                throw new BadRequestException("Failed to process uploaded product image.", e);
             }
+        }
 
-            Product updatedProduct = productRepository.save(product);
-            return ResponseEntity.ok(updatedProduct);
-        }).orElse(ResponseEntity.notFound().build());
+        Product updatedProduct = productRepository.save(product);
+        return ResponseEntity.ok(updatedProduct);
     }
 
     @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Product> updateProductJson(
             @PathVariable Long id, 
             @RequestBody Product productDetails) {
-        return productRepository.findById(id).map(product -> {
-            product.setName(productDetails.getName());
+
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Cannot update: Product with ID " + id + " was not found."));
+
+        if (productDetails.getName() != null && !productDetails.getName().trim().isEmpty()) {
+            product.setName(productDetails.getName().trim());
+        }
+        if (productDetails.getCategory() != null) {
             product.setCategory(productDetails.getCategory());
-            product.setPrice(productDetails.getPrice());
-            product.setRating(productDetails.getRating());
-            product.setStock(productDetails.getStock());
-            if (productDetails.getImage() != null && productDetails.getImage().length > 0) {
-                product.setImage(productDetails.getImage());
-            }
-            Product updatedProduct = productRepository.save(product);
-            return ResponseEntity.ok(updatedProduct);
-        }).orElse(ResponseEntity.notFound().build());
+        }
+        product.setPrice(productDetails.getPrice());
+        product.setRating(productDetails.getRating());
+        product.setStock(productDetails.getStock());
+        if (productDetails.getImage() != null && productDetails.getImage().length > 0) {
+            product.setImage(productDetails.getImage());
+        }
+
+        Product updatedProduct = productRepository.save(product);
+        return ResponseEntity.ok(updatedProduct);
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteProduct(@PathVariable Long id) {
-        if (productRepository.existsById(id)) {
-            productRepository.deleteById(id);
-            return ResponseEntity.noContent().build();
+        if (!productRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Cannot delete: Product with ID " + id + " does not exist.");
         }
-        return ResponseEntity.notFound().build();
+        productRepository.deleteById(id);
+        return ResponseEntity.noContent().build();
     }
 }

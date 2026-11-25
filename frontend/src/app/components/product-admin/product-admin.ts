@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Product } from '../../models/product.model';
 import { ProductService } from '../../services/product';
+import { ToastService } from '../../services/toast.service';
+import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 
 @Component({
   selector: 'app-product-admin',
@@ -16,6 +18,8 @@ export class ProductAdminComponent implements OnInit {
   private http = inject(HttpClient);
   private platformId = inject(PLATFORM_ID);
   public productService = inject(ProductService);
+  private toastService = inject(ToastService);
+  private confirmService = inject(ConfirmDialogService);
 
   @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
 
@@ -53,7 +57,10 @@ export class ProductAdminComponent implements OnInit {
     if (isPlatformBrowser(this.platformId)) {
       this.http.get<Product[]>('/api/products').subscribe({
         next: (data) => this.products.set(data),
-        error: (err) => console.error('Failed to load products:', err)
+        error: (err) => {
+          console.error('Failed to load products:', err);
+          this.toastService.error('Catalog Unavailable', 'Failed to retrieve products from server.');
+        }
       });
     }
   }
@@ -65,21 +72,33 @@ export class ProductAdminComponent implements OnInit {
   onFileSelected(event: any): void {
     const file: File = event.target.files[0];
     if (file) {
+      if (file.size > 10 * 1024 * 1024) {
+        this.toastService.warning('File Too Large', 'Maximum image file size is 10MB.');
+        if (this.fileInput) {
+          this.fileInput.nativeElement.value = '';
+        }
+        return;
+      }
       this.selectedFile = file;
     }
   }
 
   // Combined single multipart request for saving/uploading products
   saveProduct(): void {
-    if (!this.currentProduct.name) {
-      alert('Please enter a product name.');
+    if (!this.currentProduct.name || !this.currentProduct.name.trim()) {
+      this.toastService.warning('Required Information', 'Please enter a product name before saving.');
+      return;
+    }
+
+    if ((this.currentProduct.price ?? 0) < 0) {
+      this.toastService.warning('Invalid Price', 'Product price cannot be negative.');
       return;
     }
 
     this.isSaving.set(true);
 
     const formData = new FormData();
-    formData.append('name', this.currentProduct.name);
+    formData.append('name', this.currentProduct.name.trim());
     formData.append('category', this.currentProduct.category);
     formData.append('price', (this.currentProduct.price ?? 0).toString());
     formData.append('rating', (this.currentProduct.rating ?? 0).toString());
@@ -93,7 +112,7 @@ export class ProductAdminComponent implements OnInit {
       this.http.put<Product>(`/api/products/${this.currentProduct.id}`, formData)
         .subscribe({
           next: () => {
-            alert('Product updated successfully!');
+            this.toastService.success('Product Updated', `"${this.currentProduct.name}" has been updated successfully.`);
             this.isSaving.set(false);
             this.loadProducts();
             this.resetForm();
@@ -101,14 +120,15 @@ export class ProductAdminComponent implements OnInit {
           error: (err) => {
             this.isSaving.set(false);
             console.error('Failed to update product:', err);
-            alert('Failed to update product: ' + (err.error?.message || err.statusText || 'Server Error'));
+            const msg = err.error?.message || 'Failed to update product on the server.';
+            this.toastService.error('Update Failed', msg);
           }
         });
     } else {
       this.http.post<Product>('/api/products', formData)
         .subscribe({
           next: () => {
-            alert('Product uploaded successfully!');
+            this.toastService.success('Product Created', `"${this.currentProduct.name}" was uploaded successfully.`);
             this.isSaving.set(false);
             this.loadProducts();
             this.resetForm();
@@ -116,7 +136,8 @@ export class ProductAdminComponent implements OnInit {
           error: (err) => {
             this.isSaving.set(false);
             console.error('Failed to upload product:', err);
-            alert('Failed to upload product: ' + (err.error?.message || err.statusText || 'Server Error'));
+            const msg = err.error?.message || 'Failed to upload product to the server.';
+            this.toastService.error('Upload Failed', msg);
           }
         });
     }
@@ -134,7 +155,10 @@ export class ProductAdminComponent implements OnInit {
         next: () => {
           this.products.update(prods => prods.map(p => p.id === product.id ? updatedProduct : p));
         },
-        error: (err) => console.error('Failed to update stock:', err)
+        error: (err) => {
+          console.error('Failed to update stock:', err);
+          this.toastService.error('Stock Update Failed', err.error?.message || 'Failed to update product stock.');
+        }
       });
   }
   
@@ -147,15 +171,27 @@ export class ProductAdminComponent implements OnInit {
     }
   }
 
-  deleteProduct(id: number | undefined): void {
-    if (id === undefined) return;
+  async deleteProduct(product: Product): Promise<void> {
+    if (!product || product.id === undefined) return;
 
-    if (confirm('Are you sure you want to delete this product?')) {
-      this.productService.deleteProduct(id).subscribe({
-        next: () => this.loadProducts(),
+    const confirmed = await this.confirmService.confirm({
+      title: 'Delete Product',
+      message: `Are you sure you want to permanently delete "${product.name}"? This action cannot be reversed.`,
+      confirmText: 'Delete Permanently',
+      cancelText: 'Cancel',
+      type: 'danger'
+    });
+
+    if (confirmed) {
+      this.productService.deleteProduct(product.id).subscribe({
+        next: () => {
+          this.toastService.success('Product Removed', `"${product.name}" was successfully deleted.`);
+          this.loadProducts();
+        },
         error: (err) => {
           console.error('Failed to delete product:', err);
-          alert('Failed to delete product: ' + (err.error?.message || err.statusText || 'Server Error'));
+          const msg = err.error?.message || 'Could not delete product from server.';
+          this.toastService.error('Delete Failed', msg);
         }
       });
     }

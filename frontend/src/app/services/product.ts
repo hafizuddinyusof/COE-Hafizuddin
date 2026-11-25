@@ -10,6 +10,8 @@ export class ProductService {
   
   products = signal<Product[]>([]);
   searchTerm = signal<string>('');
+  isLoading = signal<boolean>(false);
+  errorMessage = signal<string>('');
 
   // Computed signal that automatically filters products whenever products or searchTerm changes
   filteredProducts = computed(() => {
@@ -25,9 +27,20 @@ export class ProductService {
   constructor(private http: HttpClient) {}
 
   loadProducts(): void {
+    this.isLoading.set(true);
+    this.errorMessage.set('');
+
     this.http.get<Product[]>(this.apiUrl).subscribe({
-      next: (data) => this.products.set(data),
-      error: (err) => console.error('Failed to load products:', err)
+      next: (data) => {
+        this.products.set(data);
+        this.isLoading.set(false);
+      },
+      error: (err) => {
+        console.error('Failed to load products:', err);
+        const msg = err.error?.message || 'Unable to connect to product catalog server.';
+        this.errorMessage.set(msg);
+        this.isLoading.set(false);
+      }
     });
   }
 
